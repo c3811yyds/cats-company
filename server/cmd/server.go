@@ -1190,6 +1190,12 @@ func main() {
 			rentalCtx, stopRentals := context.WithCancel(context.Background())
 			defer stopRentals()
 			ecsRentals.SetJobStorage(uploadStorage)
+			if os.Getenv("CATSCO_TASK_INPUTS") == "1" {
+				inputIP := httpLimiter.LimitIP(server.HTTPRateLimitConfig{Name: "task_input_ip", Limit: 300, Window: time.Minute, Burst: 40})
+				inputUser := httpLimiter.LimitUser(server.HTTPRateLimitConfig{Name: "task_input_user", Limit: 120, Window: time.Minute, Burst: 20})
+				mux.HandleFunc("/api/task-inputs", chainHTTP(ecsRentals.HandleTaskInput, inputIP, jwtAuthWithDB, inputUser))
+				go ecsRentals.RunTaskInputCleanup(rentalCtx)
+			}
 			serviceAgentsMCPHandler.SetECSRentals(ecsRentals)
 			go ecsRentals.Run(rentalCtx, hub)
 		}
